@@ -1,4 +1,5 @@
 import AppKit
+import ShellCore
 import SwiftUI
 
 enum PopoutKind { case window, volume, wifi, battery, power, mail, discord }
@@ -13,15 +14,17 @@ final class PopoutPanel: ObservableObject {
     private let screen: NSRect
     private let model: BarModel
     private lazy var panel = ChromePanel.make(frame: .zero, clickThrough: false, content: PopoutHost(model: model, popouts: self))
-    private var overItem = false
-    private var overPopout = false
+    private var itemRect: NSRect?
+    private var popoutRect: NSRect?
     private var pendingClose: DispatchWorkItem?
+    private var mouseCheck: Timer?
     private var pendingOrderOut: DispatchWorkItem?
     private var isClosed = false
 
     static let fillet: CGFloat = Theme.Bar.innerRadius
     static let width: CGFloat = 240
     private static let closeDelay = 0.2
+    private static let mouseCheckInterval = 0.3
     private var anchorY: CGFloat = 0
 
     init(screen: NSRect, model: BarModel) {
@@ -30,14 +33,13 @@ final class PopoutPanel: ObservableObject {
     }
 
     func itemHover(_ kind: PopoutKind, rect: NSRect, inside: Bool) {
-        overItem = inside
         guard inside else { return scheduleClose() }
+        itemRect = rect
         pendingClose?.cancel()
         show(kind: kind, anchorY: rect.midY)
     }
 
     func popoutHover(_ inside: Bool) {
-        overPopout = inside
         if inside { pendingClose?.cancel() } else { scheduleClose() }
     }
 
@@ -53,6 +55,8 @@ final class PopoutPanel: ObservableObject {
         let height = body.height + 2 * Self.fillet
         let bottom = min(max(anchorY - height / 2, screen.minY), screen.maxY - height)
         let top = screen.maxY - bottom - height
+        popoutRect = NSRect(x: screen.minX + Theme.Bar.width, y: bottom, width: Self.width, height: height)
+        startMouseCheck()
         let isMoving = panel.isVisible && revealed
         if !isMoving {
             panel.setFrame(NSRect(x: screen.minX + Theme.Bar.width, y: screen.minY, width: Self.width, height: screen.height), display: false)
@@ -76,6 +80,9 @@ final class PopoutPanel: ObservableObject {
     }
 
     func hide() {
+        stopMouseCheck()
+        itemRect = nil
+        popoutRect = nil
         panel.ignoresMouseEvents = true
         withAnimation(Motion.exit) { revealed = false }
         pendingOrderOut?.cancel()
@@ -90,6 +97,7 @@ final class PopoutPanel: ObservableObject {
         isClosed = true
         pendingClose?.cancel()
         pendingOrderOut?.cancel()
+        stopMouseCheck()
         panel.contentView = nil
         panel.close()
     }
@@ -97,9 +105,28 @@ final class PopoutPanel: ObservableObject {
     private func scheduleClose() {
         pendingClose?.cancel()
         pendingClose = schedule(after: Self.closeDelay) { [weak self] in
-            guard let self, !self.overItem, !self.overPopout else { return }
+            guard let self, !self.mouseIsOver else { return }
             self.hide()
         }
+    }
+
+    private var mouseIsOver: Bool {
+        popoutKeepsOpen(mouse: NSEvent.mouseLocation, item: itemRect, popout: popoutRect)
+    }
+
+    private func startMouseCheck() {
+        guard mouseCheck == nil else { return }
+        mouseCheck = Timer.scheduledTimer(withTimeInterval: Self.mouseCheckInterval, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, !self.mouseIsOver else { return }
+                self.scheduleClose()
+            }
+        }
+    }
+
+    private func stopMouseCheck() {
+        mouseCheck?.invalidate()
+        mouseCheck = nil
     }
 
     private func schedule(after delay: TimeInterval, _ work: @escaping @MainActor () -> Void) -> DispatchWorkItem {

@@ -57,15 +57,22 @@ private struct YabaiWindow: Decodable {
     let isMinimized: Bool
     let isHidden: Bool
     let scratchpad: String
+    let isSticky: Bool?
+    let subrole: String?
 
     enum CodingKeys: String, CodingKey {
-        case id, pid, app, title, scratchpad
+        case id, pid, app, title, scratchpad, subrole
         case hasFocus = "has-focus"
         case isMinimized = "is-minimized"
         case isHidden = "is-hidden"
+        case isSticky = "is-sticky"
     }
 
-    var isShown: Bool { !isMinimized && !isHidden && scratchpad.isEmpty }
+    private static let spaceSubroles: Set<String> = ["AXStandardWindow", "AXDialog"]
+
+    var isShown: Bool {
+        !isMinimized && !isHidden && scratchpad.isEmpty && isSticky != true && subrole.map(Self.spaceSubroles.contains) != false
+    }
 }
 
 public func decodeBarDisplays(displays: Data, spaces: Data, windows: Data) -> [BarDisplay]? {

@@ -85,3 +85,19 @@ func garbageIsNil(_ junk: String) {
     #expect(focusedWindow(displays)?.title == "tmux")
     #expect(focusedWindow([]) == nil)
 }
+
+@Test func stickyAndOverlayWindowsDoNotShowOnSpaces() throws {
+    let displays = #"[{"id":1,"uuid":"A","index":1}]"#
+    let spaces = #"""
+    [{"index":1,"label":"one","display":1,"windows":[7,1],"is-visible":true,"is-native-fullscreen":false},
+     {"index":2,"label":"ten","display":1,"windows":[7,8,2],"is-visible":false,"is-native-fullscreen":false}]
+    """#
+    let windows = #"""
+    [{"id":1,"pid":10,"app":"kitty","title":"tmux","has-focus":true,"is-minimized":false,"is-hidden":false,"scratchpad":"","is-sticky":false,"subrole":"AXStandardWindow"},
+     {"id":2,"pid":11,"app":"Microsoft Teams","title":"Meeting","has-focus":false,"is-minimized":false,"is-hidden":false,"scratchpad":"","is-sticky":false,"subrole":"AXStandardWindow"},
+     {"id":7,"pid":11,"app":"Microsoft Teams","title":"Compact view","has-focus":false,"is-minimized":false,"is-hidden":false,"scratchpad":"","is-sticky":true,"subrole":"AXStandardWindow"},
+     {"id":8,"pid":11,"app":"Microsoft Teams","title":"","has-focus":false,"is-minimized":false,"is-hidden":false,"scratchpad":"","is-sticky":false,"subrole":"AXUnknown"}]
+    """#
+    let result = try #require(decodeBarDisplays(displays: Data(displays.utf8), spaces: Data(spaces.utf8), windows: Data(windows.utf8)))
+    #expect(result[0].spaces.map { $0.windows.map(\.app) } == [["kitty"], ["Microsoft Teams"]])
+}
