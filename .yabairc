@@ -27,8 +27,14 @@ yabai -m config mouse_action1 move
 # set modifier + right-click drag to resize window (default: resize)
 yabai -m config mouse_action2 resize
 
-yabai -m config focus_follows_mouse autofocus
-yabai -m config mouse_follows_focus on
+# autoraise, not autofocus: autofocus makes a window key without activating its
+# app, and Orion's popups (search/password suggestions) then flicker and steal
+# focus back and forth.
+yabai -m config focus_follows_mouse autoraise
+# Off: it also warps on focus changes an app makes by itself (Orion's hidden
+# "Orion Preview" window grabs focus on every click and dragged the cursor along).
+# The keyboard focus scripts and skhd space switches warp via warp-to-focus.sh.
+yabai -m config mouse_follows_focus off
 
 
 yabai -m config window_shadow float

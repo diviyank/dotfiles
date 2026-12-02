@@ -8,8 +8,8 @@
 # A plain `display --focus <dir>` restores yabai's remembered window for that
 # display, which under focus_follows_mouse=autofocus + mouse_follows_focus can
 # land on a sticky/floating window and switch to the wrong space. Instead we pick
-# the first managed window on the target display's visible space and focus it, so
-# the mouse warps there and autofocus keeps it -- returning to the space you left.
+# the first managed window on the target display's visible space and focus it, then
+# warp the mouse there (warp-to-focus.sh) so hover-focus keeps it.
 #
 # KNOWN LIMITATION: if the target display's visible space has no managed window,
 # there is nothing to focus and this falls back to `display --focus`, which
@@ -18,14 +18,19 @@ set -u
 
 YABAI=/opt/homebrew/bin/yabai
 JQ=/usr/bin/jq
+WARP_TO_FOCUS="$(dirname "$0")/warp-to-focus.sh"
 
 case "${1:-}" in
     north|east|south|west) dir=$1 ;;
     *) printf 'usage: %s north|east|south|west\n' "$(basename "$0")" >&2; exit 2 ;;
 esac
 
-# Within the current space first.
-"$YABAI" -m window --focus "$dir" 2>/dev/null && exit 0
+# Within the current space first. Resolve the id before focusing: the focus
+# change is asynchronous, so the cursor warp must not ask yabai what is focused.
+neighbour=$("$YABAI" -m query --windows --window "$dir" 2>/dev/null | "$JQ" -r '.id // empty')
+if [ -n "$neighbour" ] && "$YABAI" -m window --focus "$neighbour" 2>/dev/null; then
+    exec "$WARP_TO_FOCUS" "$neighbour"
+fi
 
 # Edge of the space: find the display in that direction (relative to focus).
 tgt=$("$YABAI" -m query --displays --display "$dir" 2>/dev/null | "$JQ" -r '.index // empty')
@@ -39,7 +44,11 @@ wid=$("$YABAI" -m query --windows --display "$tgt" | "$JQ" -r '
                    and (.["is-sticky"] | not) and (.["is-floating"] | not)) ]
     | sort_by(.frame.x, .frame.y) | .[0].id // empty')
 
-[ -n "$wid" ] && exec "$YABAI" -m window --focus "$wid"
+if [ -n "$wid" ]; then
+    "$YABAI" -m window --focus "$wid"
+    exec "$WARP_TO_FOCUS" "$wid"
+fi
 
 # Visible space has no managed window: best effort (no-op on an empty display).
-exec "$YABAI" -m display --focus "$dir"
+"$YABAI" -m display --focus "$dir"
+exec "$WARP_TO_FOCUS"

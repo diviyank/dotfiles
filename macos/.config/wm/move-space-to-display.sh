@@ -24,6 +24,7 @@ esac
 # follows it. (If the moved space is empty, macOS cannot focus the display and
 # this is a no-op -- the space still moved.)
 "$YABAI" -m display --focus "$dir" 2>/dev/null
+"$(dirname "$0")/warp-to-focus.sh"
 
 # The move renumbered indices (app rules resolve labels to indices) and changed
 # which display's gaps the moved space needs.

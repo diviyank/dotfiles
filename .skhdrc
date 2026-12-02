@@ -12,16 +12,16 @@ cmd - right : $HOME/.config/wm/focus-direction.sh east
 cmd - down  : $HOME/.config/wm/focus-direction.sh south
 
 # FOCUS SPACES (Using Keycodes 0x12-0x1D to ensure it works on AZERTY/QWERTY)
-cmd - 0x12 : /opt/homebrew/bin/yabai -m space --focus one
-cmd - 0x13 : /opt/homebrew/bin/yabai -m space --focus two
-cmd - 0x14 : /opt/homebrew/bin/yabai -m space --focus three
-cmd - 0x15 : /opt/homebrew/bin/yabai -m space --focus four
-cmd - 0x17 : /opt/homebrew/bin/yabai -m space --focus five
-cmd - 0x16 : /opt/homebrew/bin/yabai -m space --focus six
-cmd - 0x1A : /opt/homebrew/bin/yabai -m space --focus seven
-cmd - 0x1C : /opt/homebrew/bin/yabai -m space --focus eight
-cmd - 0x19 : /opt/homebrew/bin/yabai -m space --focus nine
-cmd - 0x1D : /opt/homebrew/bin/yabai -m space --focus ten
+cmd - 0x12 : /opt/homebrew/bin/yabai -m space --focus one && $HOME/.config/wm/warp-to-focus.sh
+cmd - 0x13 : /opt/homebrew/bin/yabai -m space --focus two && $HOME/.config/wm/warp-to-focus.sh
+cmd - 0x14 : /opt/homebrew/bin/yabai -m space --focus three && $HOME/.config/wm/warp-to-focus.sh
+cmd - 0x15 : /opt/homebrew/bin/yabai -m space --focus four && $HOME/.config/wm/warp-to-focus.sh
+cmd - 0x17 : /opt/homebrew/bin/yabai -m space --focus five && $HOME/.config/wm/warp-to-focus.sh
+cmd - 0x16 : /opt/homebrew/bin/yabai -m space --focus six && $HOME/.config/wm/warp-to-focus.sh
+cmd - 0x1A : /opt/homebrew/bin/yabai -m space --focus seven && $HOME/.config/wm/warp-to-focus.sh
+cmd - 0x1C : /opt/homebrew/bin/yabai -m space --focus eight && $HOME/.config/wm/warp-to-focus.sh
+cmd - 0x19 : /opt/homebrew/bin/yabai -m space --focus nine && $HOME/.config/wm/warp-to-focus.sh
+cmd - 0x1D : /opt/homebrew/bin/yabai -m space --focus ten && $HOME/.config/wm/warp-to-focus.sh
 
 # MOVE WINDOW TO SPACE
 cmd + shift - 0x12 : /opt/homebrew/bin/yabai -m window --space one
