@@ -67,8 +67,9 @@ done
 "$YABAI" -m rule --add label=work  app="^(Slack|WhatsApp|Microsoft Teams)$" space=ten
 "$YABAI" -m rule --add label=celestia-shell app="^celestia-shell$" manage=off opacity=1.0
 # Orion keeps an invisible "Orion Preview" window that reports AXStandardWindow;
-# tiled, it reserves half of the space as an empty pane.
-"$YABAI" -m rule --add label=orion-preview app="^Orion$" title="^Orion Preview$" manage=off
+# tiled, it reserves half of the space as an empty pane. Its title may carry the
+# previewed page ("Orion Preview - <page>").
+"$YABAI" -m rule --add label=orion-preview app="^Orion$" title="^Orion Preview( - .*)?$" manage=off
 
 # Rules only fire on window creation; --apply re-homes windows already open.
 "$YABAI" -m rule --apply
