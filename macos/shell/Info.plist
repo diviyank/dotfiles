@@ -9,6 +9,6 @@
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Shows your events in the Celestia dashboard.</string>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Controls Spotify and sets the wallpaper.</string>
+	<string>Sets the wallpaper.</string>
 </dict>
 </plist>

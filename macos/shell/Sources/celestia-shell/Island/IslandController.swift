@@ -90,7 +90,7 @@ final class IslandController: ObservableObject {
                 openApplication(notice.app)
             }
         case .nowPlaying:
-            openApplication(spotifyBundleID)
+            break
         }
         dismiss()
     }

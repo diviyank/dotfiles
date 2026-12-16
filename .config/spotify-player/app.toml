@@ -1,0 +1,5 @@
+# The celestia shell island announces tracks, so skip spotify_player's own notifications.
+enable_notify = false
+
+# Args precede the event args, so the hook gets: Changed ID | Playing ID MS | Paused ID MS | EndOfTrack ID
+player_event_hook_command = { command = "/bin/sh", args = ["-c", 'exec "$HOME/.config/spotify-player/celestia-event.sh" "$@"', "celestia-event"] }

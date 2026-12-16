@@ -1,18 +1,19 @@
 import AppKit
+import Darwin
 import ShellCore
 
+/// Follows `spotify_player`: its event hook posts `spotifyPlayerEventName`, and its CLI reports and controls playback.
 @MainActor
 final class SpotifySensor: NSObject, ObservableObject {
     enum State: Equatable {
         case notRunning
-        case denied
         case playing(SpotifyTrack)
         case paused(SpotifyTrack)
 
         var track: SpotifyTrack? {
             switch self {
             case .playing(let track), .paused(let track): track
-            case .notRunning, .denied: nil
+            case .notRunning: nil
             }
         }
     }
@@ -21,126 +22,167 @@ final class SpotifySensor: NSObject, ObservableObject {
     @Published private(set) var artwork: NSImage?
     @Published private(set) var measuredAt = Date()
 
-    private static let changed = Notification.Name("com.spotify.client.PlaybackStateChanged")
-    nonisolated private static let automationDenied = -1743
+    private static let event = Notification.Name(spotifyPlayerEventName)
+    private static let livenessInterval: TimeInterval = 5
+    private static let ticksPerRefresh = 6
+    private static let settleDelay: TimeInterval = 1.5
+    private static let controlEchoDelay: TimeInterval = 0.5
+    nonisolated private static let commandTimeout: TimeInterval = 5
     nonisolated private static let artworkPixels = 128
+    nonisolated private static let executable = ["/opt/homebrew/bin", "/usr/local/bin"]
+        .map { URL(fileURLWithPath: $0).appendingPathComponent(spotifyPlayerProcessName) }
+        .first { FileManager.default.isExecutableFile(atPath: $0.path) }
     private static let queue = DispatchQueue(label: "local.celestia.shell.spotify", qos: .userInitiated)
 
     private var isObserving = false
-    private var terminationObserver: NSObjectProtocol?
+    private var livenessTimer: Timer?
+    private var ticks = 0
     private var artworkTrackID: String?
-
-    private var isRunning: Bool {
-        !NSRunningApplication.runningApplications(withBundleIdentifier: spotifyBundleID).isEmpty
-    }
 
     func start() {
         guard !isObserving else { return }
         isObserving = true
         DistributedNotificationCenter.default().addObserver(
-            self, selector: #selector(playbackChanged(_:)), name: Self.changed, object: nil, suspensionBehavior: .deliverImmediately
+            self, selector: #selector(playerEvent(_:)), name: Self.event, object: nil, suspensionBehavior: .deliverImmediately
         )
-        terminationObserver = NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main
-        ) { [weak self] note in
-            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-            guard app?.bundleIdentifier == spotifyBundleID else { return }
-            MainActor.assumeIsolated { self?.apply(nil) }
+        livenessTimer = Timer.scheduledTimer(withTimeInterval: Self.livenessInterval, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.tick() }
         }
-        query()
+        refresh()
     }
 
     func stop() {
-        DistributedNotificationCenter.default().removeObserver(self, name: Self.changed, object: nil)
-        if let terminationObserver { NSWorkspace.shared.notificationCenter.removeObserver(terminationObserver) }
-        terminationObserver = nil
+        DistributedNotificationCenter.default().removeObserver(self, name: Self.event, object: nil)
+        livenessTimer?.invalidate()
+        livenessTimer = nil
         isObserving = false
         artwork = nil
         artworkTrackID = nil
     }
 
-    @objc private func playbackChanged(_ note: Notification) {
-        apply(parseSpotifyPayload(note.userInfo ?? [:]))
+    func previous() { control("previous") }
+    func playPause() { control("play-pause") }
+    func next() { control("next") }
+
+    /// The hook only fires for audio played by spotify_player itself, so a slow refresh also catches
+    /// playback driven from other Spotify Connect devices, and the timer notices when the player quits.
+    private func tick() {
+        ticks += 1
+        guard Self.isPlayerRunning() else {
+            if state != .notRunning { apply(nil) }
+            return
+        }
+        if state == .notRunning || ticks % Self.ticksPerRefresh == 0 { refresh() }
     }
 
-    func previous() { send("previous track") }
-    func playPause() { send("playpause") }
-    func next() { send("next track") }
+    @objc private func playerEvent(_ note: Notification) {
+        guard let event = parseSpotifyPlayerEvent(note.userInfo?["args"] as? [String] ?? []) else { return }
+        switch event {
+        case .playing(let id, let position), .paused(let id, let position):
+            let isPlaying = if case .playing = event { true } else { false }
+            if let track = state.track, track.isSameTrack(as: id) {
+                setState(track.with(isPlaying: isPlaying, position: position))
+            } else {
+                refresh(expecting: id)
+            }
+        case .changed(let id):
+            refresh(expecting: id)
+        case .endOfTrack:
+            break
+        }
+    }
 
-    private func apply(_ track: SpotifyTrack?) {
-        measuredAt = Date()
-        guard let track else {
+    /// Right after a track change the player can still report the previous track, so retry once.
+    private func refresh(expecting trackID: String? = nil, retries: Int = 1) {
+        Self.queue.async { [weak self] in
+            let playback = Self.isPlayerRunning()
+                ? Self.run(["get", "key", "playback"]).flatMap(parseSpotifyPlayback)
+                : nil
+            Task { @MainActor in
+                guard let self, self.isObserving else { return }
+                if let trackID, retries > 0, playback?.track.isSameTrack(as: trackID) != true {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + Self.settleDelay) {
+                        self.refresh(expecting: trackID, retries: retries - 1)
+                    }
+                    return
+                }
+                self.apply(playback)
+            }
+        }
+    }
+
+    private func control(_ command: String) {
+        Self.queue.async { [weak self] in
+            guard Self.isPlayerRunning() else { return }
+            guard Self.run(["playback", command]) != nil else { return }
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(Self.controlEchoDelay))
+                self?.refresh()
+            }
+        }
+    }
+
+    private func apply(_ playback: SpotifyPlayback?) {
+        guard let playback else {
+            measuredAt = Date()
             state = .notRunning
             artwork = nil
             artworkTrackID = nil
             return
         }
+        setState(playback.track)
+        loadArtwork(playback.artworkURL, for: playback.track.id)
+    }
+
+    private func setState(_ track: SpotifyTrack) {
+        measuredAt = Date()
         state = track.isPlaying ? .playing(track) : .paused(track)
-        loadArtwork(for: track.id)
     }
 
-    private func query() {
-        guard isRunning else {
-            state = .notRunning
-            return
-        }
-        let source = spotifyScript("""
-        if player state is stopped then return {}
-                set t to current track
-                return {id of t, name of t, artist of t, duration of t, player state as string, player position}
-        """)
-        Self.queue.async { [weak self] in
-            var error: NSDictionary?
-            let result = NSAppleScript(source: source)?.executeAndReturnError(&error)
-            let denied = (error?[NSAppleScript.errorNumber] as? Int) == Self.automationDenied
-            let track = result.flatMap(Self.track(from:))
-            Task { @MainActor in
-                guard let self, self.isObserving else { return }
-                if denied { self.state = .denied } else { self.apply(track) }
-            }
-        }
-    }
-
-    nonisolated private static func track(from list: NSAppleEventDescriptor) -> SpotifyTrack? {
-        guard list.numberOfItems == 6, let id = list.atIndex(1)?.stringValue else { return nil }
-        return SpotifyTrack(
-            id: id,
-            title: list.atIndex(2)?.stringValue ?? "",
-            artist: list.atIndex(3)?.stringValue ?? "",
-            isPlaying: list.atIndex(5)?.stringValue == "playing",
-            position: list.atIndex(6)?.doubleValue ?? 0,
-            duration: (list.atIndex(4)?.doubleValue ?? 0) / 1000
-        )
-    }
-
-    private func send(_ command: String) {
-        guard isRunning else { return }
-        let source = spotifyScript(command)
-        Self.queue.async {
-            var error: NSDictionary?
-            NSAppleScript(source: source)?.executeAndReturnError(&error)
-        }
-    }
-
-    private func loadArtwork(for trackID: String) {
+    private func loadArtwork(_ url: URL?, for trackID: String) {
         guard trackID != artworkTrackID else { return }
         artworkTrackID = trackID
         artwork = nil
-        let source = spotifyScript("return {id of current track, artwork url of current track}")
-        Self.queue.async { [weak self] in
-            var error: NSDictionary?
-            let result = NSAppleScript(source: source)?.executeAndReturnError(&error)
-            guard result?.atIndex(1)?.stringValue == trackID,
-                  let url = result?.atIndex(2)?.stringValue.flatMap(URL.init(string:))
-            else { return }
-            Task { @MainActor [weak self] in
-                let thumbnail = await Task.detached(priority: .utility) { () -> CGImage? in
-                    guard let (data, _) = try? await URLSession.shared.data(from: url) else { return nil }
-                    return Self.thumbnail(data)
-                }.value
-                guard let thumbnail, let self, self.artworkTrackID == trackID, self.isObserving else { return }
-                self.artwork = NSImage(cgImage: thumbnail, size: NSSize(width: Self.artworkPixels / 2, height: Self.artworkPixels / 2))
-            }
+        guard let url else { return }
+        Task { @MainActor [weak self] in
+            let thumbnail = await Task.detached(priority: .utility) { () -> CGImage? in
+                guard let (data, _) = try? await URLSession.shared.data(from: url) else { return nil }
+                return Self.thumbnail(data)
+            }.value
+            guard let thumbnail, let self, self.artworkTrackID == trackID, self.isObserving else { return }
+            self.artwork = NSImage(cgImage: thumbnail, size: NSSize(width: Self.artworkPixels / 2, height: Self.artworkPixels / 2))
+        }
+    }
+
+    nonisolated private static func run(_ arguments: [String]) -> Data? {
+        guard let executable else { return nil }
+        let process = Process()
+        process.executableURL = executable
+        process.arguments = arguments
+        let output = Pipe()
+        process.standardOutput = output
+        process.standardError = FileHandle.nullDevice
+        do { try process.run() } catch { return nil }
+        let watchdog = DispatchWorkItem { process.terminate() }
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + commandTimeout, execute: watchdog)
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        watchdog.cancel()
+        return process.terminationStatus == 0 ? data : nil
+    }
+
+    /// Without a running player, the CLI would open its own Spotify session instead of asking the app.
+    nonisolated private static func isPlayerRunning() -> Bool {
+        let capacity = proc_listallpids(nil, 0)
+        guard capacity > 0 else { return false }
+        var pids = [pid_t](repeating: 0, count: Int(capacity) * 2)
+        let count = proc_listallpids(&pids, Int32(pids.count * MemoryLayout<pid_t>.size))
+        var name = [CChar](repeating: 0, count: Int(MAXCOMLEN) * 2 + 1)
+        let ownPID = getpid()
+        return pids.prefix(Int(max(count, 0))).contains { pid in
+            pid > 0 && pid != ownPID
+                && proc_name(pid, &name, UInt32(name.count)) > 0
+                && String(cString: name) == spotifyPlayerProcessName
         }
     }
 

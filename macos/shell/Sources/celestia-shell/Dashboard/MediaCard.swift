@@ -36,8 +36,6 @@ struct MediaCard: View {
         switch spotify.state {
         case .notRunning:
             caption("Nothing playing")
-        case .denied:
-            caption("Allow Spotify control in Privacy & Security")
         case .playing(let track), .paused(let track):
             VStack(alignment: .leading, spacing: 2) {
                 Text(track.title)
