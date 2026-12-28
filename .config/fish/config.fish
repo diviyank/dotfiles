@@ -1,4 +1,4 @@
-set -gx EDITOR emacs
+set -gx EDITOR nvim
 set fish_greeting #"Hello Diviyan ! What are you going to break today ?"
 fzf_configure_bindings --directory=\ce
 set -gx FZF_CTRL_T_COMMAND $FZF_DEFAULT_COMMAND "--type=f"
@@ -34,3 +34,4 @@ source $HOME/.global_env.fish
 
 # uv
 fish_add_path "/home/diviyan/.local/bin"
+fish_add_path /opt/android-sdk/cmdline-tools/latest/bin /opt/android-sdk/platform-tools

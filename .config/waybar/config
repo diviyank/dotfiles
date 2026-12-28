@@ -56,8 +56,8 @@
         "format": "    {}  ",
         "max-length": 40,
         "exec": "$HOME/.config/waybar/mediaplayer.sh", // Script in resources folder
-        "exec-if": "pgrep spotify"
-        "escape": true,
+        "exec-if": "pgrep spotify",
+        "escape": true
     },
     "custom/pomodoro": {
         "return-type": "json",
