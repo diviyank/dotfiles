@@ -20,7 +20,7 @@ Singleton {
         })
 
     function newestFirst(matchesApp: var): var {
-        return Notifs.notClosed.filter(n => matchesApp(n.appName.toLowerCase())).sort((a, b) => b.time - a.time);
+        return Notifs.list.filter(n => matchesApp(n.appName.toLowerCase())).sort((a, b) => b.id - a.id);
     }
 
     function plain(text: string): string {
@@ -58,14 +58,14 @@ Singleton {
 
     function open(app: string, preview: var): void {
         const notif = preview.notif;
-        notif.actions.find(action => action.identifier === "default")?.invoke?.();
+        notif.invokeDefaultAction();
         focus(app);
         if (Notifs.list.includes(notif))
-            notif.close();
+            notif.dismiss();
     }
 
     function markRead(app: string): void {
-        newestFirst(name => name === (app === "mail" ? "thunderbird" : app)).forEach(n => n.close());
+        newestFirst(name => name === (app === "mail" ? "thunderbird" : app)).forEach(n => n.dismiss());
     }
 
     Connections {

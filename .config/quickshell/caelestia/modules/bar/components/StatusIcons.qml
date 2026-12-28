@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Caelestia.Config
+import Caelestia.Scheme
 import qs.components
 import qs.services
 import qs.utils
@@ -13,7 +14,7 @@ import qs.modules.bar.services
 StyledRect {
     id: root
 
-    property color colour: Colours.palette.m3secondary
+    property color colour: Colours.palette.secondary
     readonly property alias items: iconColumn
 
     readonly property int spacing: Tokens.spacing.medium / 2
@@ -45,7 +46,7 @@ StyledRect {
         return false;
     }
 
-    color: Colours.tPalette.m3surfaceContainer
+    color: Colours.tPalette.surfaceContainer
     radius: Tokens.rounding.full
 
     clip: true
@@ -206,14 +207,14 @@ StyledRect {
             implicitWidth: Math.max(implicitHeight, badgeText.implicitWidth + Tokens.padding.extraSmall)
             implicitHeight: badgeText.implicitHeight - 2
             radius: Tokens.rounding.full
-            color: Colours.palette.m3error
+            color: Colours.palette.error
 
             StyledText {
                 id: badgeText
 
                 anchors.centerIn: parent
                 text: messageIcon.count > 99 ? "99+" : messageIcon.count
-                color: Colours.palette.m3onError
+                color: Colours.palette.onError
                 font.pointSize: Tokens.font.label.small.pointSize * 0.6
                 font.weight: Font.DemiBold
             }

@@ -22,8 +22,5 @@
     "services": {
         "weatherLocation": "Paris",
         "weatherUnits": "Celsius"
-    },
-    "paths": {
-        "wallpaperDir": "~/Pictures/Wallpapers"
     }
 }

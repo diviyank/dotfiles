@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
+import Caelestia.Scheme
 import qs.components
 import qs.services
 import qs.modules.dashboard.services
@@ -83,7 +84,7 @@ Item {
 
         StyledText {
             text: section.title.toUpperCase()
-            color: Colours.palette.m3outline
+            color: Colours.palette.outline
             font: Tokens.font.body.builders.small.weight(Font.Medium).build()
         }
 
@@ -116,7 +117,7 @@ Item {
         StateLayer {
             disabled: !row.joinable
             radius: Tokens.rounding.small
-            color: Colours.palette.m3primary
+            color: Colours.palette.primary
             onClicked: Qt.openUrlExternally(row.modelData.url)
         }
 
@@ -131,7 +132,7 @@ Item {
                 Layout.fillHeight: true
                 implicitWidth: 3
                 radius: 2
-                color: row.joinable ? Colours.palette.m3primary : Colours.palette.m3tertiary
+                color: row.joinable ? Colours.palette.primary : Colours.palette.tertiary
             }
 
             ColumnLayout {
@@ -146,20 +147,20 @@ Item {
                         Layout.fillWidth: true
                         text: row.modelData.title
                         elide: Text.ElideRight
-                        color: Colours.palette.m3onSurface
+                        color: Colours.palette.onSurface
                         font: Tokens.font.body.small
                     }
 
                     MaterialIcon {
                         visible: row.joinable
                         text: "videocam"
-                        color: Colours.palette.m3primary
+                        color: Colours.palette.primary
                     }
                 }
 
                 StyledText {
                     text: root.timeRange(row.modelData)
-                    color: Colours.palette.m3onSurfaceVariant
+                    color: Colours.palette.onSurfaceVariant
                     font: Tokens.font.label.small
                 }
             }
@@ -169,7 +170,7 @@ Item {
     component Muted: StyledText {
         Layout.fillWidth: true
         wrapMode: Text.Wrap
-        color: Colours.palette.m3onSurfaceVariant
+        color: Colours.palette.onSurfaceVariant
         font: Tokens.font.label.small
     }
 }

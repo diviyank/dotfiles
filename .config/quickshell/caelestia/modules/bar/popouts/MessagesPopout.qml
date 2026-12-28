@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Caelestia.Config
+import Caelestia.Scheme
 import qs.components
 import qs.services
 import qs.modules.bar.services
@@ -30,7 +31,7 @@ ColumnLayout {
 
         StyledText {
             text: root.countLabel
-            color: Colours.palette.m3onSurfaceVariant
+            color: Colours.palette.onSurfaceVariant
             font: Tokens.font.label.medium
         }
     }
@@ -49,7 +50,7 @@ ColumnLayout {
 
             StateLayer {
                 radius: Tokens.rounding.small
-                color: Colours.palette.m3primary
+                color: Colours.palette.primary
                 onClicked: {
                     root.popouts.hasCurrent = false;
                     Messages.open(root.app, row.modelData);
@@ -67,7 +68,7 @@ ColumnLayout {
                     Layout.fillWidth: true
                     text: row.modelData.title
                     elide: Text.ElideRight
-                    color: Colours.palette.m3onSurface
+                    color: Colours.palette.onSurface
                     font: Tokens.font.body.builders.small.weight(Font.Medium).build()
                 }
 
@@ -76,7 +77,7 @@ ColumnLayout {
                     visible: text.length > 0
                     text: row.modelData.place
                     elide: Text.ElideRight
-                    color: Colours.palette.m3primary
+                    color: Colours.palette.primary
                     font: Tokens.font.label.small
                 }
 
@@ -84,7 +85,7 @@ ColumnLayout {
                     Layout.fillWidth: true
                     text: row.modelData.text
                     elide: Text.ElideRight
-                    color: Colours.palette.m3onSurfaceVariant
+                    color: Colours.palette.onSurfaceVariant
                     font: Tokens.font.body.small
                 }
             }
